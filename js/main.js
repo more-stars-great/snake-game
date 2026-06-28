@@ -11,18 +11,27 @@
     const overlaySettings = document.getElementById('overlaySettings');
     const mapBtns = document.querySelectorAll('.map-btn');
     const noWallsBtn = document.getElementById('noWallsBtn');
+    const themeBtns = document.querySelectorAll('.theme-btn');
+    const soundBtn = document.getElementById('soundBtn');
+    const bgmBtn = document.getElementById('bgmBtn');
+    const stage = document.querySelector('.stage');
 
     let best = Storage.getBest();
     bestEl.textContent = best;
 
-    // 当前设置
     const settings = {
         map: 'empty',
         noWalls: false,
+        theme: 'dark',
+        sound: true,
+        bgm: false,
     };
 
     function updateScore(score) {
         scoreEl.textContent = score;
+        scoreEl.classList.remove('bump');
+        void scoreEl.offsetWidth; // 强制重排
+        scoreEl.classList.add('bump');
         if (score > best) {
             best = score;
             bestEl.textContent = best;
@@ -42,6 +51,12 @@
         overlay.classList.add('hidden');
     }
 
+    function handleShake() {
+        stage.classList.remove('shake');
+        void stage.offsetWidth;
+        stage.classList.add('shake');
+    }
+
     function handleGameOver(score, reason) {
         const reasonText = reason ? `（${reason}）` : '';
         showOverlay('游戏结束', `最终得分：${score} ${reasonText}`, '再来一局', true);
@@ -51,6 +66,8 @@
         Game.setMap(settings.map);
         Game.setNoWalls(settings.noWalls);
         hideOverlay();
+        Audio.setEnabled(settings.sound);
+        if (settings.bgm) Audio.startBGM(); else Audio.stopBGM();
         Game.start(ctx, updateScore, handleGameOver);
     }
 
@@ -58,18 +75,30 @@
         const paused = Game.togglePause();
         if (paused) {
             showOverlay('已暂停', '按 Space 继续', '继续', false);
+            Audio.stopBGM();
         } else {
             hideOverlay();
+            if (settings.bgm) Audio.startBGM();
         }
     }
 
-    // 初始化游戏
-    Game.init(canvas);
-    Game.setCanvas(canvas);
+    function applyTheme(name) {
+        settings.theme = name;
+        Themes.set(name);
+        themeBtns.forEach(b => b.classList.toggle('active', b.dataset.theme === name));
+        // 重渲染 canvas
+        Game._render && Game._render();
+    }
+
+    // 初始化
+    Themes.set(settings.theme);
+    Audio.setEnabled(settings.sound);
+
+    Game.init(canvas, { onShake: handleShake });
     Game.reset();
+    Game._startAnimationLoop(); // 启动动画循环让粒子/主题切换可见
     Game._render();
 
-    // 输入绑定
     Input.bind({
         onPause: handlePause,
         onDirection: (nd) => {
@@ -83,28 +112,47 @@
         },
     });
 
-    // 开始按钮
     startBtn.addEventListener('click', startGame);
 
-    // 地图选择
     mapBtns.forEach(btn => {
         btn.addEventListener('click', () => {
             settings.map = btn.dataset.map;
             mapBtns.forEach(b => b.classList.toggle('active', b === btn));
             Game.setMap(settings.map);
-            Game.reset();
-            Game._render();
+            if (Game.state) {
+                Game.reset();
+                Game._render();
+            }
         });
     });
 
-    // 无墙模式切换
     noWallsBtn.addEventListener('click', () => {
         settings.noWalls = !settings.noWalls;
         noWallsBtn.textContent = settings.noWalls ? '开' : '关';
         noWallsBtn.classList.toggle('active', settings.noWalls);
         Game.setNoWalls(settings.noWalls);
-        Game.reset();
-        Game._render();
+    });
+
+    themeBtns.forEach(btn => {
+        btn.addEventListener('click', () => applyTheme(btn.dataset.theme));
+    });
+
+    soundBtn.addEventListener('click', () => {
+        settings.sound = !settings.sound;
+        soundBtn.textContent = settings.sound ? '开' : '关';
+        soundBtn.classList.toggle('active', settings.sound);
+        Audio.setEnabled(settings.sound);
+    });
+
+    bgmBtn.addEventListener('click', () => {
+        settings.bgm = !settings.bgm;
+        bgmBtn.textContent = settings.bgm ? '开' : '关';
+        bgmBtn.classList.toggle('active', settings.bgm);
+        if (settings.bgm && Game.state && Game.state.alive && !Game.state.paused) {
+            Audio.startBGM();
+        } else {
+            Audio.stopBGM();
+        }
     });
 
     // 初始提示

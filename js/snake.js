@@ -1,4 +1,4 @@
-// 蛇：数据结构 + 渲染
+// 蛇：数据结构 + 渲染（颜色取自 Themes）
 const Snake = {
     CELL: 20,
 
@@ -12,6 +12,7 @@ const Snake = {
 
     draw(ctx, snake, dir, effects = {}) {
         const C = this.CELL;
+        const t = Themes.get();
         const shielded = effects.shield > 0;
         const ghost = effects.ghost > 0;
 
@@ -33,7 +34,7 @@ const Snake = {
             const x = seg.x * C;
             const y = seg.y * C;
             const isHead = i === 0;
-            ctx.fillStyle = isHead ? '#4ade80' : '#22c55e';
+            ctx.fillStyle = isHead ? t.snakeHead : t.snakeBody;
             if (!isHead) {
                 ctx.globalAlpha = 1 - (i / snake.length) * 0.5;
             }
@@ -43,7 +44,7 @@ const Snake = {
             ctx.globalAlpha = 1;
 
             if (isHead) {
-                ctx.fillStyle = '#0f0f1a';
+                ctx.fillStyle = t.bgCanvas;
                 const ex = dir.x !== 0 ? dir.x * 4 : 0;
                 const ey = dir.y !== 0 ? dir.y * 4 : 0;
                 ctx.beginPath();

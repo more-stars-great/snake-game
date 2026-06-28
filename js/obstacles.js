@@ -1,22 +1,16 @@
-// 障碍物：3 张内置地图
+// 障碍物：3 张内置地图（颜色取自 Themes）
 const Obstacles = {
     GRID: 20,
 
     maps: {
-        // 空地
         empty: [],
-
-        // 十字：水平 + 垂直中心线（留出角）
         cross: (() => {
             const cells = [];
             for (let i = 2; i <= 17; i++) cells.push({ x: i, y: 10 });
             for (let i = 2; i <= 17; i++) cells.push({ x: 10, y: i });
-            // 中心留空（避免直接挡死出生点）
             cells.splice(cells.findIndex(c => c.x === 10 && c.y === 10), 1);
             return cells;
         })(),
-
-        // 蜂窝：6 边形点阵
         honeycomb: (() => {
             const cells = [];
             const ring = (cx, cy) => {
@@ -51,8 +45,9 @@ const Obstacles = {
 
     draw(ctx) {
         const C = Snake.CELL;
-        ctx.fillStyle = '#3d3d55';
-        ctx.strokeStyle = '#5d5d75';
+        const t = Themes.get();
+        ctx.fillStyle = t.obstacle;
+        ctx.strokeStyle = t.obstacleBorder;
         ctx.lineWidth = 1;
         for (const c of this.cells) {
             const px = c.x * C;

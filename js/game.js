@@ -1,14 +1,14 @@
-// 游戏：状态机（重置/移动/暂停/结束 + 难度/道具/无墙）
+// 游戏：状态机（重置/移动/暂停/结束 + 难度/道具/无墙 + 特效/音效）
 const Game = {
     GRID: 20,
     BASE_TICK_MS: 110,
-    MIN_TICK_FACTOR: 0.5,      // 最快加速到 50%
-    SPEEDUP_PER_FOODS: 5,      // 每吃 5 个食物加速 5%
-    FOOD_EATEN_BEFORE_GOLDEN: 3, // 至少吃 N 个普通才出金色
-    GOLDEN_CHANCE: 0.12,        // 普通食物被金色替代的概率
+    MIN_TICK_FACTOR: 0.5,
+    SPEEDUP_PER_FOODS: 5,
+    FOOD_EATEN_BEFORE_GOLDEN: 3,
+    GOLDEN_CHANCE: 0.12,
 
     state: null,
-    callbacks: null,            // { onScore, onGameOver, onEffectChange }
+    callbacks: null,
 
     init(canvas, callbacks = {}) {
         Snake.CELL = canvas.width / this.GRID;
@@ -30,8 +30,12 @@ const Game = {
             paused: false,
             timer: null,
             tickMs: this.BASE_TICK_MS,
+            lastTickTime: 0,
+            lastFrameTime: 0,
         };
         this.callbacks = callbacks;
+        this._canvas = canvas;
+        this._animationLoop = null;
     },
 
     setMap(name) {
@@ -46,7 +50,7 @@ const Game = {
         const speedups = Math.floor(this.state.foodEaten / this.SPEEDUP_PER_FOODS);
         const factor = Math.max(this.MIN_TICK_FACTOR, 1 - speedups * 0.05);
         let ms = this.BASE_TICK_MS * factor;
-        if (this.state.effects.slow > 0) ms *= 1.6; // 减速期间再慢 60%
+        if (this.state.effects.slow > 0) ms *= 1.6;
         return ms;
     },
 
@@ -70,18 +74,31 @@ const Game = {
         s.alive = true;
         s.paused = false;
         if (s.timer) { clearInterval(s.timer); s.timer = null; }
+        Effects.clear();
     },
 
     start(ctx, onScoreChange, onGameOver) {
-        // 兼容旧 API：把回调注册到 internal callbacks
         this.callbacks = {
             onScore: onScoreChange,
             onGameOver,
             onEffectChange: this.callbacks && this.callbacks.onEffectChange,
         };
         this.reset();
-        this._render(ctx);
+        this._render();
         this.restartTimer();
+        this._startAnimationLoop();
+    },
+
+    pause() {
+        const s = this.state;
+        if (!s.alive || s.paused) return;
+        s.paused = true;
+    },
+
+    resume() {
+        const s = this.state;
+        if (!s.alive || !s.paused) return;
+        s.paused = false;
     },
 
     togglePause() {
@@ -100,7 +117,6 @@ const Game = {
     _spawnFood() {
         const s = this.state;
         const occupied = [...s.snake, ...Obstacles.cells];
-        // 至少吃 N 个后才出金色
         const canGolden = s.foodEaten >= this.FOOD_EATEN_BEFORE_GOLDEN;
         const type = (canGolden && Math.random() < this.GOLDEN_CHANCE) ? 'golden' : 'normal';
         return Food.spawn(occupied, type);
@@ -110,7 +126,6 @@ const Game = {
         const s = this.state;
         if (!s.alive || s.paused) return;
 
-        // 效果计时
         const now = Date.now();
         const lastUpdate = s._lastEffectUpdate || now;
         const dt = now - lastUpdate;
@@ -121,7 +136,6 @@ const Game = {
             }
         }
 
-        // 食物过期处理
         if (s.food && Food.isExpired(s.food)) {
             s.food = this._spawnFood();
         }
@@ -129,7 +143,6 @@ const Game = {
         s.dir = s.nextDir;
         let head = { x: s.snake[0].x + s.dir.x, y: s.snake[0].y + s.dir.y };
 
-        // 无墙模式：穿屏
         if (s.noWalls) {
             head.x = (head.x + this.GRID) % this.GRID;
             head.y = (head.y + this.GRID) % this.GRID;
@@ -139,32 +152,29 @@ const Game = {
             }
         }
 
-        // 障碍物
         if (Obstacles.isBlocked(head.x, head.y)) {
             if (s.effects.shield > 0) {
                 s.effects.shield = 0;
                 this._emitEffects();
-                // 反弹：方向反转
+                this._emitShieldParticles();
                 s.dir = { x: -s.dir.x, y: -s.dir.y };
                 s.nextDir = s.dir;
-                return this._renderAll();
+                return;
             }
             return this._handleDeath('撞到障碍');
         }
 
-        // 撞自己
-        if (s.snake.some(seg => seg.x === head.x && seg.y === head.y)) {
-            if (s.effects.ghost > 0) {
-                // 穿透：保留头，继续
-            } else if (s.effects.shield > 0) {
+        const hitSelf = s.snake.some(seg => seg.x === head.x && seg.y === head.y);
+        if (hitSelf && s.effects.ghost <= 0) {
+            if (s.effects.shield > 0) {
                 s.effects.shield = 0;
                 this._emitEffects();
+                this._emitShieldParticles();
                 s.dir = { x: -s.dir.x, y: -s.dir.y };
                 s.nextDir = s.dir;
-                return this._renderAll();
-            } else {
-                return this._handleDeath('撞到自己');
+                return;
             }
+            return this._handleDeath('撞到自己');
         }
 
         s.snake.unshift(head);
@@ -173,13 +183,13 @@ const Game = {
         if (head.x === s.food.x && head.y === s.food.y) {
             s.score += Food.scoreFor(s.food);
             s.foodEaten++;
+            this._emitFoodParticles(s.food);
+            this._playEatSound(s.food);
             this.callbacks.onScore && this.callbacks.onScore(s.score);
             s.food = this._spawnFood();
-            // 尝试刷道具
             if (!s.powerup) {
                 s.powerup = Powerups.maybeSpawn([...s.snake, s.food, ...Obstacles.cells]);
             }
-            // 重启计时器（速度变了）
             this.restartTimer();
         } else {
             s.snake.pop();
@@ -189,12 +199,52 @@ const Game = {
         if (s.powerup && head.x === s.powerup.x && head.y === s.powerup.y) {
             const t = s.powerup.type;
             s.effects[t] = Powerups.TYPES[t].duration;
+            this._emitPowerupParticles(s.powerup);
+            Audio.playPowerup();
             s.powerup = null;
             this._emitEffects();
-            this.restartTimer(); // slow 会改变间隔
+            this.restartTimer();
         }
+    },
 
-        this._renderAll();
+    _emitFoodParticles(food) {
+        const C = Snake.CELL;
+        const x = food.x * C + C / 2;
+        const y = food.y * C + C / 2;
+        const t = Themes.get();
+        const colors = food.type === 'golden' ? t.foodGolden : t.foodNormal;
+        Effects.emit(x, y, food.type === 'golden' ? 18 : 10, colors, 110);
+    },
+
+    _emitPowerupParticles(p) {
+        const C = Snake.CELL;
+        const x = p.x * C + C / 2;
+        const y = p.y * C + C / 2;
+        const colors = {
+            shield: ['#60a5fa', '#93c5fd', '#dbeafe'],
+            slow: ['#a78bfa', '#c4b5fd', '#ede9fe'],
+            ghost: ['#34d399', '#6ee7b7', '#d1fae5'],
+        };
+        Effects.emit(x, y, 14, colors[p.type] || '#fff', 100);
+    },
+
+    _emitShieldParticles() {
+        const C = Snake.CELL;
+        const head = this.state.snake[0];
+        Effects.emit(head.x * C + C / 2, head.y * C + C / 2, 16, '#60a5fa', 130);
+    },
+
+    _emitDeathParticles() {
+        const C = Snake.CELL;
+        const t = Themes.get();
+        for (const seg of this.state.snake) {
+            Effects.emit(seg.x * C + C / 2, seg.y * C + C / 2, 4, t.snakeBody, 80);
+        }
+    },
+
+    _playEatSound(food) {
+        if (food.type === 'golden') Audio.playGoldenEat();
+        else Audio.playEat();
     },
 
     _emitEffects() {
@@ -205,42 +255,49 @@ const Game = {
         const s = this.state;
         s.alive = false;
         if (s.timer) { clearInterval(s.timer); s.timer = null; }
-        // 死亡原因通过 gameOver 回调传出：扩展回调参数
+        this._emitDeathParticles();
+        Audio.playDie();
+        if (this.callbacks.onShake) this.callbacks.onShake();
         this.callbacks.onGameOver && this.callbacks.onGameOver(s.score, reason);
     },
 
-    _renderAll() {
-        // 调度到下一个帧（如果当前 tick 来自 setInterval 之外）
-        if (typeof requestAnimationFrame === 'function') {
-            requestAnimationFrame(() => this._render());
-        } else {
+    _startAnimationLoop() {
+        if (this._animationLoop) cancelAnimationFrame(this._animationLoop);
+        const loop = (t) => {
+            this._animationLoop = requestAnimationFrame(loop);
+            const s = this.state;
+            if (!s) return;
+            const lastT = s.lastFrameTime || t;
+            const dt = Math.min(0.1, (t - lastT) / 1000); // 秒，封顶 100ms
+            s.lastFrameTime = t;
+            Effects.update(dt);
             this._render();
-        }
+        };
+        this._animationLoop = requestAnimationFrame(loop);
     },
 
     _render() {
         const s = this.state;
-        if (!s) return;
-        const canvas = this._canvas;
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
+        if (!s || !this._canvas) return;
+        const ctx = this._canvas.getContext('2d');
+        const t = Themes.get();
 
         // 背景
-        ctx.fillStyle = '#0f0f1a';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = t.bgCanvas;
+        ctx.fillRect(0, 0, this._canvas.width, this._canvas.height);
 
         // 网格
         const C = Snake.CELL;
-        ctx.strokeStyle = '#1a1a2a';
+        ctx.strokeStyle = t.grid;
         ctx.lineWidth = 1;
         for (let i = 1; i < this.GRID; i++) {
             ctx.beginPath();
             ctx.moveTo(i * C, 0);
-            ctx.lineTo(i * C, canvas.height);
+            ctx.lineTo(i * C, this._canvas.height);
             ctx.stroke();
             ctx.beginPath();
             ctx.moveTo(0, i * C);
-            ctx.lineTo(canvas.width, i * C);
+            ctx.lineTo(this._canvas.width, i * C);
             ctx.stroke();
         }
 
@@ -250,11 +307,9 @@ const Game = {
         if (s.powerup) Powerups.draw(ctx, s.powerup);
         Snake.draw(ctx, s.snake, s.dir, s.effects);
 
-        // HUD 上的道具效果
         Powerups.drawEffectsHUD(ctx, s.effects);
-    },
 
-    setCanvas(canvas) {
-        this._canvas = canvas;
+        // 粒子（最上层）
+        Effects.draw(ctx);
     },
 };

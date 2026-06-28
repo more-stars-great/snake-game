@@ -1,0 +1,41 @@
+/* 主题变量（默认 dark），由 themes.js 动态切换 */
+
+:root,
+[data-theme="dark"] {
+    --bg-page: linear-gradient(135deg, #1e1e2e 0%, #2a2a3e 100%);
+    --bg-canvas: #0f0f1a;
+    --grid: #1a1a2a;
+    --text: #eaeaea;
+    --text-muted: #a0a0b0;
+    --text-dim: #6b6b80;
+    --kbd-bg: #2d2d44;
+    --kbd-border: #3d3d55;
+    --accent-1: #4ade80;
+    --accent-2: #22d3ee;
+}
+
+[data-theme="light"] {
+    --bg-page: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+    --bg-canvas: #ffffff;
+    --grid: #e5e7eb;
+    --text: #1f2937;
+    --text-muted: #6b7280;
+    --text-dim: #9ca3af;
+    --kbd-bg: #f3f4f6;
+    --kbd-border: #d1d5db;
+    --accent-1: #16a34a;
+    --accent-2: #0891b2;
+}
+
+[data-theme="neon"] {
+    --bg-page: linear-gradient(135deg, #0a0014 0%, #1a0033 100%);
+    --bg-canvas: #000000;
+    --grid: #1a0033;
+    --text: #ffffff;
+    --text-muted: #ff00ff;
+    --text-dim: #00ffff;
+    --kbd-bg: #1a0033;
+    --kbd-border: #ff00ff;
+    --accent-1: #00ffff;
+    --accent-2: #ff00ff;
+}

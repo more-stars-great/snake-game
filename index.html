@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>贪吃蛇 Snake</title>
     <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/themes.css">
 </head>
 <body>
     <div class="wrap">
@@ -29,6 +30,17 @@
                         <span class="setting-label">无墙</span>
                         <button id="noWallsBtn" class="toggle-btn">关</button>
                     </div>
+                    <div class="setting-row">
+                        <span class="setting-label">主题</span>
+                        <button class="theme-btn active" data-theme="dark">暗</button>
+                        <button class="theme-btn" data-theme="light">亮</button>
+                        <button class="theme-btn" data-theme="neon">霓虹</button>
+                    </div>
+                    <div class="setting-row">
+                        <span class="setting-label">音效</span>
+                        <button id="soundBtn" class="toggle-btn active">开</button>
+                        <button id="bgmBtn" class="toggle-btn">BGM</button>
+                    </div>
                 </div>
                 <button id="startBtn">开始游戏</button>
             </div>
@@ -41,6 +53,9 @@
     </div>
 
     <script src="js/storage.js"></script>
+    <script src="js/themes.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/effects.js"></script>
     <script src="js/obstacles.js"></script>
     <script src="js/snake.js"></script>
     <script src="js/food.js"></script>
