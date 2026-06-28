@@ -14,6 +14,12 @@
     const themeBtns = document.querySelectorAll('.theme-btn');
     const soundBtn = document.getElementById('soundBtn');
     const bgmBtn = document.getElementById('bgmBtn');
+    const statsBtn = document.getElementById('statsBtn');
+    const defaultPanel = document.getElementById('defaultPanel');
+    const statsPanel = document.getElementById('statsPanel');
+    const statsContent = document.getElementById('statsContent');
+    const backBtn = document.getElementById('backBtn');
+    const toast = document.getElementById('toast');
     const stage = document.querySelector('.stage');
 
     let best = Storage.getBest();
@@ -30,7 +36,7 @@
     function updateScore(score) {
         scoreEl.textContent = score;
         scoreEl.classList.remove('bump');
-        void scoreEl.offsetWidth; // 强制重排
+        void scoreEl.offsetWidth;
         scoreEl.classList.add('bump');
         if (score > best) {
             best = score;
@@ -40,6 +46,7 @@
     }
 
     function showOverlay(title, msg, btnText, showSettings = false) {
+        showDefaultPanel();
         overlayTitle.textContent = title;
         overlayMsg.textContent = msg;
         startBtn.textContent = btnText;
@@ -51,10 +58,66 @@
         overlay.classList.add('hidden');
     }
 
+    function showDefaultPanel() {
+        defaultPanel.classList.remove('hidden');
+        statsPanel.classList.add('hidden');
+    }
+
+    function showStatsPanel() {
+        defaultPanel.classList.add('hidden');
+        statsPanel.classList.remove('hidden');
+        renderStats();
+    }
+
+    function renderStats() {
+        const stats = Storage.getStats();
+        const ach = Achievements.progress();
+        const avg = stats.gamesPlayed > 0 ? Math.round(stats.totalScore / stats.gamesPlayed) : 0;
+        const historyHtml = stats.history.length === 0
+            ? '<li class="empty">暂无记录</li>'
+            : stats.history.map((h, i) => {
+                const d = new Date(h.date);
+                const dateStr = `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+                return `<li><span class="rank">#${i + 1}</span> ${h.score} 分 · 长度 ${h.length} · 食物 ${h.foodEaten} <span class="date">${dateStr}</span></li>`;
+            }).join('');
+
+        const achHtml = Achievements.DEFS.map(d => {
+            const ok = Achievements.isUnlocked(d.id);
+            return `<li class="${ok ? 'unlocked' : 'locked'}">${ok ? '✅' : '🔒'} <span class="ach-icon">${d.icon}</span> ${d.name} <span class="ach-desc">${d.desc}</span></li>`;
+        }).join('');
+
+        statsContent.innerHTML = `
+            <div class="stat-row"><span>游戏场次</span><strong>${stats.gamesPlayed}</strong></div>
+            <div class="stat-row"><span>最高分</span><strong>${best}</strong></div>
+            <div class="stat-row"><span>平均分</span><strong>${avg}</strong></div>
+            <div class="stat-row"><span>总吃食物</span><strong>${stats.totalFood}</strong></div>
+            <div class="stat-row"><span>成就进度</span><strong>${ach.done} / ${ach.total}</strong></div>
+            <h3>最近 10 局</h3>
+            <ul class="history">${historyHtml}</ul>
+            <h3>成就</h3>
+            <ul class="achievements">${achHtml}</ul>
+        `;
+    }
+
+    function showToast(def) {
+        toast.innerHTML = `<span class="toast-icon">${def.icon}</span><span class="toast-text">成就解锁：${def.name}</span>`;
+        toast.classList.remove('hidden', 'toast-out');
+        toast.classList.add('toast-in');
+        setTimeout(() => {
+            toast.classList.remove('toast-in');
+            toast.classList.add('toast-out');
+            setTimeout(() => toast.classList.add('hidden'), 300);
+        }, 2500);
+    }
+
     function handleShake() {
         stage.classList.remove('shake');
         void stage.offsetWidth;
         stage.classList.add('shake');
+    }
+
+    function handleAchievement(def) {
+        showToast(def);
     }
 
     function handleGameOver(score, reason) {
@@ -86,17 +149,20 @@
         settings.theme = name;
         Themes.set(name);
         themeBtns.forEach(b => b.classList.toggle('active', b.dataset.theme === name));
-        // 重渲染 canvas
         Game._render && Game._render();
     }
 
     // 初始化
     Themes.set(settings.theme);
     Audio.setEnabled(settings.sound);
+    Achievements.init();
 
-    Game.init(canvas, { onShake: handleShake });
+    Game.init(canvas, {
+        onShake: handleShake,
+        onAchievement: handleAchievement,
+    });
     Game.reset();
-    Game._startAnimationLoop(); // 启动动画循环让粒子/主题切换可见
+    Game._startAnimationLoop();
     Game._render();
 
     Input.bind({
@@ -110,9 +176,19 @@
             }
             Game.tryChangeDir(nd);
         },
+        touchTarget: canvas,
     });
 
     startBtn.addEventListener('click', startGame);
+    statsBtn.addEventListener('click', showStatsPanel);
+    backBtn.addEventListener('click', () => {
+        showDefaultPanel();
+        // 重置为开始界面
+        overlayTitle.textContent = '准备好了吗？';
+        overlayMsg.textContent = '使用方向键或 WASD 控制蛇移动';
+        startBtn.textContent = '开始游戏';
+        overlaySettings.classList.remove('hidden');
+    });
 
     mapBtns.forEach(btn => {
         btn.addEventListener('click', () => {
@@ -155,6 +231,5 @@
         }
     });
 
-    // 初始提示
     showOverlay('准备好了吗？', '使用方向键或 WASD 控制蛇移动', '开始游戏', true);
 })();
