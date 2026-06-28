@@ -1,4 +1,4 @@
-// 入口：DOM 绑定 + 把各模块串起来
+// 入口：DOM 绑定 + 把各模块串起来 + i18n
 (function () {
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
@@ -14,7 +14,9 @@
     const themeBtns = document.querySelectorAll('.theme-btn');
     const soundBtn = document.getElementById('soundBtn');
     const bgmBtn = document.getElementById('bgmBtn');
+    const langBtns = document.querySelectorAll('.lang-btn');
     const statsBtn = document.getElementById('statsBtn');
+    const continueBtn = document.getElementById('continueBtn');
     const defaultPanel = document.getElementById('defaultPanel');
     const statsPanel = document.getElementById('statsPanel');
     const statsContent = document.getElementById('statsContent');
@@ -45,19 +47,6 @@
         }
     }
 
-    function showOverlay(title, msg, btnText, showSettings = false) {
-        showDefaultPanel();
-        overlayTitle.textContent = title;
-        overlayMsg.textContent = msg;
-        startBtn.textContent = btnText;
-        overlaySettings.classList.toggle('hidden', !showSettings);
-        overlay.classList.remove('hidden');
-    }
-
-    function hideOverlay() {
-        overlay.classList.add('hidden');
-    }
-
     function showDefaultPanel() {
         defaultPanel.classList.remove('hidden');
         statsPanel.classList.add('hidden');
@@ -69,16 +58,35 @@
         renderStats();
     }
 
+    function refreshStartOverlay() {
+        overlayTitle.textContent = I18n.t('ready');
+        overlayMsg.textContent = I18n.t('readyMsg');
+        startBtn.textContent = I18n.t('start');
+        statsBtn.textContent = I18n.t('stats');
+        continueBtn.textContent = I18n.t('resumeLastGame');
+        continueBtn.classList.toggle('hidden', !Game.hasSave());
+        overlaySettings.classList.remove('hidden');
+    }
+
+    function showOverlay() {
+        refreshStartOverlay();
+        overlay.classList.remove('hidden');
+    }
+
+    function hideOverlay() {
+        overlay.classList.add('hidden');
+    }
+
     function renderStats() {
         const stats = Storage.getStats();
         const ach = Achievements.progress();
         const avg = stats.gamesPlayed > 0 ? Math.round(stats.totalScore / stats.gamesPlayed) : 0;
         const historyHtml = stats.history.length === 0
-            ? '<li class="empty">暂无记录</li>'
+            ? `<li class="empty">${I18n.t('noRecords')}</li>`
             : stats.history.map((h, i) => {
                 const d = new Date(h.date);
                 const dateStr = `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-                return `<li><span class="rank">#${i + 1}</span> ${h.score} 分 · 长度 ${h.length} · 食物 ${h.foodEaten} <span class="date">${dateStr}</span></li>`;
+                return `<li><span class="rank">#${i + 1}</span> ${h.score} · ${h.length} · ${h.foodEaten} <span class="date">${dateStr}</span></li>`;
             }).join('');
 
         const achHtml = Achievements.DEFS.map(d => {
@@ -87,20 +95,20 @@
         }).join('');
 
         statsContent.innerHTML = `
-            <div class="stat-row"><span>游戏场次</span><strong>${stats.gamesPlayed}</strong></div>
-            <div class="stat-row"><span>最高分</span><strong>${best}</strong></div>
-            <div class="stat-row"><span>平均分</span><strong>${avg}</strong></div>
-            <div class="stat-row"><span>总吃食物</span><strong>${stats.totalFood}</strong></div>
-            <div class="stat-row"><span>成就进度</span><strong>${ach.done} / ${ach.total}</strong></div>
-            <h3>最近 10 局</h3>
+            <div class="stat-row"><span>${I18n.t('gamesPlayed')}</span><strong>${stats.gamesPlayed}</strong></div>
+            <div class="stat-row"><span>${I18n.t('highestScore')}</span><strong>${best}</strong></div>
+            <div class="stat-row"><span>${I18n.t('averageScore')}</span><strong>${avg}</strong></div>
+            <div class="stat-row"><span>${I18n.t('totalFood')}</span><strong>${stats.totalFood}</strong></div>
+            <div class="stat-row"><span>${I18n.t('progress')}</span><strong>${ach.done} / ${ach.total}</strong></div>
+            <h3>${I18n.t('recentGames')}</h3>
             <ul class="history">${historyHtml}</ul>
-            <h3>成就</h3>
+            <h3>${I18n.t('achievements')}</h3>
             <ul class="achievements">${achHtml}</ul>
         `;
     }
 
     function showToast(def) {
-        toast.innerHTML = `<span class="toast-icon">${def.icon}</span><span class="toast-text">成就解锁：${def.name}</span>`;
+        toast.innerHTML = `<span class="toast-icon">${def.icon}</span><span class="toast-text">${I18n.t('achievementUnlocked')}：${def.name}</span>`;
         toast.classList.remove('hidden', 'toast-out');
         toast.classList.add('toast-in');
         setTimeout(() => {
@@ -121,11 +129,15 @@
     }
 
     function handleGameOver(score, reason) {
-        const reasonText = reason ? `（${reason}）` : '';
-        showOverlay('游戏结束', `最终得分：${score} ${reasonText}`, '再来一局', true);
+        overlayTitle.textContent = I18n.t('gameOver');
+        overlayMsg.textContent = `${I18n.t('finalScore')}：${score}`;
+        startBtn.textContent = I18n.t('retry');
+        continueBtn.classList.add('hidden');
+        overlaySettings.classList.remove('hidden');
+        overlay.classList.remove('hidden');
     }
 
-    function startGame() {
+    function startNewGame() {
         Game.setMap(settings.map);
         Game.setNoWalls(settings.noWalls);
         hideOverlay();
@@ -134,10 +146,25 @@
         Game.start(ctx, updateScore, handleGameOver);
     }
 
+    function resumeGame() {
+        if (!Game.resume()) return;
+        hideOverlay();
+        Audio.setEnabled(settings.sound);
+        if (settings.bgm) Audio.startBGM(); else Audio.stopBGM();
+    }
+
     function handlePause() {
+        const s = Game.state;
+        // 如果想用"暂停并保存"功能，需要在 pause 时保存
+        // 但 Space 是快速暂停/继续，所以默认用 togglePause（不保存）
         const paused = Game.togglePause();
         if (paused) {
-            showOverlay('已暂停', '按 Space 继续', '继续', false);
+            overlayTitle.textContent = I18n.t('pause');
+            overlayMsg.textContent = I18n.t('pauseMsg');
+            startBtn.textContent = I18n.t('continue');
+            continueBtn.classList.add('hidden');
+            overlaySettings.classList.add('hidden');
+            overlay.classList.remove('hidden');
             Audio.stopBGM();
         } else {
             hideOverlay();
@@ -152,7 +179,24 @@
         Game._render && Game._render();
     }
 
+    function applyLanguage(lang) {
+        I18n.set(lang);
+        langBtns.forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+        I18n.applyAll();
+        refreshStartOverlay();
+        refreshDynamicText();
+    }
+
+    function refreshDynamicText() {
+        // 上下文相关的文本（按钮根据状态变化）
+        continueBtn.textContent = I18n.t('resumeLastGame');
+        noWallsBtn.textContent = I18n.t(settings.noWalls ? 'on' : 'off');
+        soundBtn.textContent = I18n.t(settings.sound ? 'on' : 'off');
+        bgmBtn.textContent = settings.bgm ? I18n.t('on') : 'BGM';
+    }
+
     // 初始化
+    I18n.init();
     Themes.set(settings.theme);
     Audio.setEnabled(settings.sound);
     Achievements.init();
@@ -165,12 +209,14 @@
     Game._startAnimationLoop();
     Game._render();
 
+    refreshDynamicText();
+
     Input.bind({
         onPause: handlePause,
         onDirection: (nd) => {
             const s = Game.state;
             if (!s.alive && overlay.classList.contains('hidden')) {
-                startGame();
+                startNewGame();
                 Game.tryChangeDir(nd);
                 return;
             }
@@ -179,15 +225,12 @@
         touchTarget: canvas,
     });
 
-    startBtn.addEventListener('click', startGame);
+    startBtn.addEventListener('click', startNewGame);
+    continueBtn.addEventListener('click', resumeGame);
     statsBtn.addEventListener('click', showStatsPanel);
     backBtn.addEventListener('click', () => {
         showDefaultPanel();
-        // 重置为开始界面
-        overlayTitle.textContent = '准备好了吗？';
-        overlayMsg.textContent = '使用方向键或 WASD 控制蛇移动';
-        startBtn.textContent = '开始游戏';
-        overlaySettings.classList.remove('hidden');
+        refreshStartOverlay();
     });
 
     mapBtns.forEach(btn => {
@@ -204,7 +247,7 @@
 
     noWallsBtn.addEventListener('click', () => {
         settings.noWalls = !settings.noWalls;
-        noWallsBtn.textContent = settings.noWalls ? '开' : '关';
+        noWallsBtn.textContent = I18n.t(settings.noWalls ? 'on' : 'off');
         noWallsBtn.classList.toggle('active', settings.noWalls);
         Game.setNoWalls(settings.noWalls);
     });
@@ -215,14 +258,14 @@
 
     soundBtn.addEventListener('click', () => {
         settings.sound = !settings.sound;
-        soundBtn.textContent = settings.sound ? '开' : '关';
+        soundBtn.textContent = I18n.t(settings.sound ? 'on' : 'off');
         soundBtn.classList.toggle('active', settings.sound);
         Audio.setEnabled(settings.sound);
     });
 
     bgmBtn.addEventListener('click', () => {
         settings.bgm = !settings.bgm;
-        bgmBtn.textContent = settings.bgm ? '开' : '关';
+        bgmBtn.textContent = settings.bgm ? I18n.t('on') : 'BGM';
         bgmBtn.classList.toggle('active', settings.bgm);
         if (settings.bgm && Game.state && Game.state.alive && !Game.state.paused) {
             Audio.startBGM();
@@ -231,5 +274,20 @@
         }
     });
 
-    showOverlay('准备好了吗？', '使用方向键或 WASD 控制蛇移动', '开始游戏', true);
+    langBtns.forEach(btn => {
+        btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
+    });
+
+    // 初始语言高亮
+    langBtns.forEach(b => b.classList.toggle('active', b.dataset.lang === I18n.current));
+
+    // 进入页面时自动存档（如果用户在游戏中关闭）
+    window.addEventListener('beforeunload', () => {
+        const s = Game.state;
+        if (s && s.alive && !s.paused) {
+            Storage.save(s);
+        }
+    });
+
+    showOverlay();
 })();

@@ -9,63 +9,65 @@
 </head>
 <body>
     <div class="wrap">
-        <h1>贪吃蛇</h1>
+        <h1 data-i18n="title">贪吃蛇</h1>
         <div class="hud">
-            <span>得分 <strong id="score">0</strong></span>
-            <span>最高分 <strong id="best">0</strong></span>
+            <span><span data-i18n="score">得分</span> <strong id="score">0</strong></span>
+            <span><span data-i18n="best">最高分</span> <strong id="best">0</strong></span>
         </div>
         <div class="stage">
             <canvas id="game" width="400" height="400"></canvas>
             <div id="overlay" class="overlay">
                 <div id="defaultPanel">
-                    <h2 id="overlayTitle">准备好了吗？</h2>
-                    <p id="overlayMsg">使用方向键或 WASD 控制蛇移动</p>
+                    <h2 id="overlayTitle" data-i18n="ready">准备好了吗？</h2>
+                    <p id="overlayMsg" data-i18n="readyMsg">使用方向键、WASD 或移动端滑动控制蛇</p>
                     <div id="overlaySettings" class="overlay-settings">
                         <div class="setting-row">
-                            <span class="setting-label">地图</span>
-                            <button class="map-btn active" data-map="empty">空地</button>
-                            <button class="map-btn" data-map="cross">十字</button>
-                            <button class="map-btn" data-map="honeycomb">蜂窝</button>
+                            <span class="setting-label" data-i18n="map">地图</span>
+                            <button class="map-btn active" data-map="empty" data-i18n="empty">空地</button>
+                            <button class="map-btn" data-map="cross" data-i18n="cross">十字</button>
+                            <button class="map-btn" data-map="honeycomb" data-i18n="honeycomb">蜂窝</button>
                         </div>
                         <div class="setting-row">
-                            <span class="setting-label">无墙</span>
-                            <button id="noWallsBtn" class="toggle-btn">关</button>
+                            <span class="setting-label" data-i18n="walls">无墙</span>
+                            <button id="noWallsBtn" class="toggle-btn" data-i18n="off">关</button>
                         </div>
                         <div class="setting-row">
-                            <span class="setting-label">主题</span>
-                            <button class="theme-btn active" data-theme="dark">暗</button>
-                            <button class="theme-btn" data-theme="light">亮</button>
-                            <button class="theme-btn" data-theme="neon">霓虹</button>
+                            <span class="setting-label" data-i18n="theme">主题</span>
+                            <button class="theme-btn active" data-theme="dark" data-i18n="dark">暗</button>
+                            <button class="theme-btn" data-theme="light" data-i18n="light">亮</button>
+                            <button class="theme-btn" data-theme="neon" data-i18n="neon">霓虹</button>
                         </div>
                         <div class="setting-row">
-                            <span class="setting-label">音效</span>
-                            <button id="soundBtn" class="toggle-btn active">开</button>
+                            <span class="setting-label" data-i18n="sound">音效</span>
+                            <button id="soundBtn" class="toggle-btn active" data-i18n="on">开</button>
                             <button id="bgmBtn" class="toggle-btn">BGM</button>
+                        </div>
+                        <div class="setting-row">
+                            <span class="setting-label" data-i18n="language">语言</span>
+                            <button class="lang-btn active" data-lang="zh">中文</button>
+                            <button class="lang-btn" data-lang="en">EN</button>
                         </div>
                     </div>
                     <div class="overlay-buttons">
-                        <button id="startBtn">开始游戏</button>
-                        <button id="statsBtn" class="secondary">统计</button>
+                        <button id="continueBtn" class="secondary hidden" data-i18n="resumeLastGame">继续上次</button>
+                        <button id="startBtn" data-i18n="start">开始游戏</button>
+                        <button id="statsBtn" class="secondary" data-i18n="stats">统计</button>
                     </div>
                 </div>
                 <div id="statsPanel" class="hidden">
-                    <h2>统计</h2>
+                    <h2 data-i18n="stats">统计</h2>
                     <div id="statsContent" class="stats-content"></div>
-                    <button id="backBtn">返回</button>
+                    <button id="backBtn" data-i18n="back">返回</button>
                 </div>
             </div>
         </div>
-        <div class="help">
-            <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> ·
-            移动端滑动 ·
-            <kbd>Space</kbd> 暂停 ·
-            🛡护盾 · 🐢减速 · 👻穿透
-        </div>
+        <div class="help" data-i18n="help">↑↓←→ / WASD 控制 · 移动端滑动 · Space 暂停</div>
     </div>
 
     <div id="toast" class="toast hidden"></div>
 
     <script src="js/storage.js"></script>
+    <script src="js/i18n.js"></script>
     <script src="js/themes.js"></script>
     <script src="js/audio.js"></script>
     <script src="js/effects.js"></script>

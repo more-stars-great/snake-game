@@ -96,6 +96,51 @@ const Game = {
         this._startAnimationLoop();
     },
 
+    hasSave() {
+        return Storage.load() !== null;
+    },
+
+    /**
+     * 从存档恢复（继续上次游戏）
+     */
+    resume() {
+        const saved = Storage.load();
+        if (!saved) return false;
+        const s = this.state;
+        Obstacles.set(saved.map || 'empty');
+        s.snake = saved.snake;
+        s.dir = saved.dir;
+        s.nextDir = saved.nextDir;
+        s.food = saved.food;
+        s.powerup = saved.powerup;
+        s.effects = saved.effects || { shield: 0, slow: 0, ghost: 0 };
+        s.foodEaten = saved.foodEaten || 0;
+        s.goldenEaten = saved.goldenEaten || 0;
+        s.shieldUsed = saved.shieldUsed || 0;
+        s.ghostUsed = saved.ghostUsed || 0;
+        s.score = saved.score || 0;
+        s.noWalls = !!saved.noWalls;
+        s.alive = true;
+        s.paused = false;
+        Storage.clearSave();
+        this._render();
+        this.restartTimer();
+        return true;
+    },
+
+    /**
+     * 暂停并保存（下次可恢复）
+     */
+    pauseAndSave() {
+        const s = this.state;
+        if (!s.alive) return false;
+        Storage.save(s);
+        s.paused = true;
+        s.alive = false;
+        if (s.timer) { clearInterval(s.timer); s.timer = null; }
+        return true;
+    },
+
     togglePause() {
         const s = this.state;
         if (!s.alive) return false;
