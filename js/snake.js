@@ -1,6 +1,6 @@
 // 蛇：数据结构 + 渲染
 const Snake = {
-    CELL: 20,           // 每格像素（由 Game 注入）
+    CELL: 20,
 
     create() {
         return [
@@ -10,8 +10,25 @@ const Snake = {
         ];
     },
 
-    draw(ctx, snake, dir) {
+    draw(ctx, snake, dir, effects = {}) {
         const C = this.CELL;
+        const shielded = effects.shield > 0;
+        const ghost = effects.ghost > 0;
+
+        // 整体外发光（护盾时）
+        if (shielded) {
+            ctx.save();
+            ctx.shadowColor = '#60a5fa';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = '#60a5fa';
+            ctx.globalAlpha = 0.4;
+            snake.forEach(seg => {
+                roundRect(ctx, seg.x * C + 1, seg.y * C + 1, C - 2, C - 2, 4);
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+
         snake.forEach((seg, i) => {
             const x = seg.x * C;
             const y = seg.y * C;
@@ -20,6 +37,7 @@ const Snake = {
             if (!isHead) {
                 ctx.globalAlpha = 1 - (i / snake.length) * 0.5;
             }
+            if (ghost) ctx.globalAlpha *= 0.5;
             roundRect(ctx, x + 1, y + 1, C - 2, C - 2, 4);
             ctx.fill();
             ctx.globalAlpha = 1;
@@ -34,6 +52,21 @@ const Snake = {
                 ctx.fill();
             }
         });
+
+        // 减速时蛇身边缘紫光
+        if (effects.slow > 0) {
+            ctx.save();
+            ctx.shadowColor = '#a78bfa';
+            ctx.shadowBlur = 8;
+            ctx.strokeStyle = '#a78bfa';
+            ctx.lineWidth = 1.5;
+            ctx.globalAlpha = 0.6;
+            snake.forEach(seg => {
+                roundRect(ctx, seg.x * C + 1, seg.y * C + 1, C - 2, C - 2, 4);
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
     },
 };
 

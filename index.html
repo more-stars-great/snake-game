@@ -18,18 +18,33 @@
             <div id="overlay" class="overlay">
                 <h2 id="overlayTitle">准备好了吗？</h2>
                 <p id="overlayMsg">使用方向键或 WASD 控制蛇移动</p>
+                <div id="overlaySettings" class="overlay-settings">
+                    <div class="setting-row">
+                        <span class="setting-label">地图</span>
+                        <button class="map-btn active" data-map="empty">空地</button>
+                        <button class="map-btn" data-map="cross">十字</button>
+                        <button class="map-btn" data-map="honeycomb">蜂窝</button>
+                    </div>
+                    <div class="setting-row">
+                        <span class="setting-label">无墙</span>
+                        <button id="noWallsBtn" class="toggle-btn">关</button>
+                    </div>
+                </div>
                 <button id="startBtn">开始游戏</button>
             </div>
         </div>
         <div class="help">
             <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 控制方向 ·
-            <kbd>Space</kbd> 暂停
+            <kbd>Space</kbd> 暂停 ·
+            🛡护盾 · 🐢减速 · 👻穿透
         </div>
     </div>
 
     <script src="js/storage.js"></script>
+    <script src="js/obstacles.js"></script>
     <script src="js/snake.js"></script>
     <script src="js/food.js"></script>
+    <script src="js/powerups.js"></script>
     <script src="js/input.js"></script>
     <script src="js/game.js"></script>
     <script src="js/main.js"></script>

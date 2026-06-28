@@ -109,6 +109,53 @@ canvas {
     transform: scale(1.05);
 }
 
+.overlay-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: #a0a0b0;
+}
+
+.setting-label {
+    width: 48px;
+    text-align: right;
+}
+
+.map-btn,
+.toggle-btn {
+    margin-top: 0;
+    padding: 6px 14px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid #3d3d55;
+    border-radius: 6px;
+    color: #cfcfde;
+    font-weight: 500;
+    font-size: 13px;
+    transition: all 0.15s ease;
+}
+
+.map-btn:hover,
+.toggle-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    transform: none;
+}
+
+.map-btn.active,
+.toggle-btn.active {
+    background: linear-gradient(90deg, #4ade80, #22d3ee);
+    border-color: transparent;
+    color: #0f0f1a;
+    font-weight: 600;
+}
+
 .hidden {
     display: none;
 }
